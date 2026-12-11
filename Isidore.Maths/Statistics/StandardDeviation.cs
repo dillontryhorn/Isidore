@@ -132,7 +132,7 @@ namespace Isidore.Maths
                     if (tag[idx0, idx1]) // If tags, add to sample
                     {
                         sum += arr[idx0, idx1];
-                        sum += arr[idx0, idx1] * arr[idx0, idx1];
+                        sumSq += arr[idx0, idx1] * arr[idx0, idx1];
                         count++;
                     }
             // Calls Standard Deviation
@@ -175,7 +175,7 @@ namespace Isidore.Maths
                 if (tag[idx0]) // If tags, add to sample
                 {
                     sum += arr[idx0];
-                    sum += arr[idx0] * arr[idx0];
+                    sumSq += arr[idx0] * arr[idx0];
                     count++;
                 }
             // Calls Standard Deviation
