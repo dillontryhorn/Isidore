@@ -94,9 +94,11 @@ namespace Isidore.Maths
         /// <param name="transform"> Transform to apply </param>
         public void ApplyTransform(Transform transform)
         {
-            for (int idx = 0; idx < values.Length; idx++)
-                values[idx] = transform * values[idx];
-            RefreshCurrentValue();
+            lock (timelineLock)
+            {
+                values = values.Select(value => transform * value).ToArray();
+                RefreshCurrentValue();
+            }
         }
 
         /// <summary>
@@ -152,7 +154,10 @@ namespace Isidore.Maths
         /// <returns> KeyFramePath clone </returns>
         new public KeyFrameTrans Clone()
         {
-           return new KeyFrameTrans(values, times, Interpolation, Animate);
+            lock (timelineLock)
+            {
+               return new KeyFrameTrans(values, times, Interpolation, Animate);
+            }
         }
 
         # endregion Methods

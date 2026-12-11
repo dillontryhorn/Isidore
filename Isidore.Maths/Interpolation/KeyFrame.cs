@@ -17,7 +17,7 @@ namespace Isidore.Maths
         /// (false)
         /// </summary>
         public bool Animate = true;
-        protected readonly object timelineLock = new object();
+        protected object timelineLock = new object();
         private bool sampledAnimate = true;
 
         /// <summary>
@@ -78,12 +78,12 @@ namespace Isidore.Maths
         /// <summary>
         /// All values in the key frame animation
         /// </summary>
-        public T[] Values { get { return values; } }
+        public T[] Values { get { lock (timelineLock) return values; } }
 
         /// <summary>
         /// All time stamps corresponding to each value in Values
         /// </summary>
-        public double[] Times { get { return times; } }
+        public double[] Times { get { lock (timelineLock) return times; } }
 
         # endregion Fields & Properties
         # region Constructors
@@ -128,22 +128,25 @@ namespace Isidore.Maths
         /// transformation </param>
         public void AddKeys(T newValue, double timeStamp)
         {
-            // Casts to a list
-            List<T> lVals = values.ToList();
-            List<double> lTimes = times.ToList();
-
-            int index = lTimes.BinarySearch(timeStamp);
-            if (index >= 0)
-                lVals[index] = newValue;
-            else
+            lock (timelineLock)
             {
-                lTimes.Insert(~index, timeStamp);
-                lVals.Insert(~index, newValue);
+                // Casts to a list
+                List<T> lVals = values.ToList();
+                List<double> lTimes = times.ToList();
+
+                int index = lTimes.BinarySearch(timeStamp);
+                if (index >= 0)
+                    lVals[index] = newValue;
+                else
+                {
+                    lTimes.Insert(~index, timeStamp);
+                    lVals.Insert(~index, newValue);
+                }
+                // Cast back to an array
+                values = lVals.ToArray();
+                times = lTimes.ToArray();
+                RefreshCurrentValue();
             }
-            // Cast back to an array
-            values = lVals.ToArray();
-            times = lTimes.ToArray();
-            RefreshCurrentValue();
         }
 
         /// <summary>
@@ -152,13 +155,16 @@ namespace Isidore.Maths
         /// <param name="idx"> Index of transform to remove </param>
         public void RemoveKeys(int idx)
         {
-            List<T> lVals = values.ToList();
-            List<double> lTimes = times.ToList();
-            lVals.RemoveAt(idx);
-            lTimes.RemoveAt(idx);
-            values = lVals.ToArray();
-            times = lTimes.ToArray();
-            RefreshCurrentValue();
+            lock (timelineLock)
+            {
+                List<T> lVals = values.ToList();
+                List<double> lTimes = times.ToList();
+                lVals.RemoveAt(idx);
+                lTimes.RemoveAt(idx);
+                values = lVals.ToArray();
+                times = lTimes.ToArray();
+                RefreshCurrentValue();
+            }
         }
 
         /// <summary>
@@ -170,30 +176,39 @@ namespace Isidore.Maths
         /// one </param>
         public void MergeKeys(KeyFrame<T> kf2)
         {
-            double thisCurrTime = currentTime;
-
-            List<double> timePts = times.ToList();
-
-            for (int idx = 0; idx < kf2.times.Length; idx++)
-                if (!timePts.Exists(x => x == kf2.times[idx]))
-                    timePts.Add(kf2.times[idx]);
-            timePts.Sort();
-            
-            T[] mVals = new T[timePts.Count];
-
-            for(int idx=0; idx<mVals.Length; idx++)
+            lock (kf2.timelineLock)
             {
-                //T tVals = kf2.InterpolateToTime(timePts[idx]);
-                //InterpolateToTime(timePts[idx]);
-                mVals[idx] = Maths.Operator.Multiply
-                    (kf2.InterpolateToTime(timePts[idx]),
-                    InterpolateToTime(timePts[idx]));       
+                // Writers replace the arrays, so the snapshot can sample them independently.
+                kf2 = (KeyFrame<T>)kf2.MemberwiseClone();
+                kf2.timelineLock = new object();
             }
+            lock (timelineLock)
+            {
+                double thisCurrTime = currentTime;
 
-            times = timePts.ToArray();
-            values = mVals;
-            currentTime = thisCurrTime;
-            RefreshCurrentValue();
+                List<double> timePts = times.ToList();
+
+                for (int idx = 0; idx < kf2.times.Length; idx++)
+                    if (!timePts.Exists(x => x == kf2.times[idx]))
+                        timePts.Add(kf2.times[idx]);
+                timePts.Sort();
+
+                T[] mVals = new T[timePts.Count];
+
+                for(int idx=0; idx<mVals.Length; idx++)
+                {
+                    //T tVals = kf2.InterpolateToTime(timePts[idx]);
+                    //InterpolateToTime(timePts[idx]);
+                    mVals[idx] = Maths.Operator.Multiply
+                        (kf2.InterpolateToTime(timePts[idx]),
+                        InterpolateToTime(timePts[idx]));
+                }
+
+                times = timePts.ToArray();
+                values = mVals;
+                currentTime = thisCurrTime;
+                RefreshCurrentValue();
+            }
         }
 
         /// <summary>
@@ -202,8 +217,11 @@ namespace Isidore.Maths
         /// <param name="scalar"> scalar value to multiply </param>
         public void Scale(T scalar)
         {
-            values = Operator.Multiply(scalar, values);
-            RefreshCurrentValue();
+            lock (timelineLock)
+            {
+                values = Operator.Multiply(scalar, values);
+                RefreshCurrentValue();
+            }
         }
 
         /// <summary>
@@ -212,8 +230,11 @@ namespace Isidore.Maths
         /// <param name="scalar"> scalar value to add </param>
         public void Offset(T scalar)
         {
-            values = Operator.Add(scalar, values);
-            RefreshCurrentValue();
+            lock (timelineLock)
+            {
+                values = Operator.Add(scalar, values);
+                RefreshCurrentValue();
+            }
         }
 
         /// <summary>
@@ -274,10 +295,13 @@ namespace Isidore.Maths
         /// <returns> KeyFramePath clone </returns>
         public KeyFrame<T> Clone()
         {
-            KeyFrame<T> newPath = new KeyFrame<T>((T[])values.Clone(), 
-                (double[])times.Clone(), Interpolation);
-            newPath.Animate = Animate;
-            return newPath;
+            lock (timelineLock)
+            {
+                KeyFrame<T> newPath = new KeyFrame<T>((T[])values.Clone(),
+                    (double[])times.Clone(), Interpolation);
+                newPath.Animate = Animate;
+                return newPath;
+            }
         }
 
         /// <summary>Checks both inputs of the cached sample and records the requested state.</summary>
