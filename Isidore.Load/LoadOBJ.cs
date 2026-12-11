@@ -52,7 +52,8 @@ namespace Isidore.Load
                     continue;
 
                 // Current line
-                string line = lines[Idx];
+                string line = System.Text.RegularExpressions.Regex.Replace(lines[Idx].Trim(), @"\s+", " ");
+                if (line.Length < 2) continue;
 
                 // Checks if there's a line break, if so, 
                 // adds the next line
