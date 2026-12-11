@@ -107,23 +107,19 @@ namespace Isidore.Matlab
         public static void Append<T>(MLApp.MLApp matlab, 
             string name, T[,] Arr)
         {
-            // Transposes array
-            T[,] tArr = Isidore.Maths.Arr.Transpose(Arr);
-            // Pushes it to MatLab
-            matlab.Execute("isThere = exist('" + name + "','var');");
-            double isThere = matlab.GetVariable("isThere", "base");
-            if (isThere == 1)
+            if (!System.Text.RegularExpressions.Regex.IsMatch(name, @"\A[A-Za-z][A-Za-z0-9_]*\z"))
+                throw new ArgumentException("Expected a MATLAB variable name.", nameof(name));
+            string frame = "isidoreFrame" + Guid.NewGuid().ToString("N");
+            try
             {
-                matlab.PutWorkspaceData(name + "Tmp", "base", Arr);
-                matlab.Execute(name + "=cat(3," + name + "," + 
-                    name + "Tmp);");
-                matlab.Execute("clear " + name + "Tmp;");
+                matlab.PutWorkspaceData(frame, "base", Isidore.Maths.Arr.Transpose(Arr));
+                ExecuteChecked(matlab, $"if exist('{name}','var'), {name}=cat(3,{name},{frame}); " +
+                    $"else, {name}={frame}; end;");
             }
-            else
+            finally
             {
-                matlab.PutWorkspaceData(name, "base", Arr);
+                matlab.Execute("clear " + frame);
             }
-            matlab.Execute("clear isThere");
         }
 
         /// <summary>
