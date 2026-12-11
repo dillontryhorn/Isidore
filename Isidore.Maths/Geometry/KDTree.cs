@@ -46,7 +46,11 @@ namespace Isidore.Maths
         /// <param name="pts"> List of points </param>
         public KDTree(List<Point> pts)
         {
-            DIM = pts[0].Comp.Length;
+            if (pts == null || pts.Count == 0)
+                throw new ArgumentException("Provide at least one point.", nameof(pts));
+            DIM = pts[0]?.Comp.Length ?? 0;
+            if (DIM == 0 || pts.Exists(p => ReferenceEquals(p, null) || p.Comp.Length != DIM))
+                throw new ArgumentException("Points must have matching dimensions.", nameof(pts));
             ptss = pts;
             int npts = ptss.Count;
             ptindx = new int[npts];
@@ -74,10 +78,8 @@ namespace Isidore.Maths
 
             // Initialize the root box and add it to the
             // subdivision task list
-            Point lo = new Point(double.NegativeInfinity,
-                double.NegativeInfinity, double.NegativeInfinity);
-            Point hi = new Point(double.PositiveInfinity,
-                double.PositiveInfinity, double.PositiveInfinity);
+            Point lo = Point.NegativeInfinity(DIM);
+            Point hi = Point.PositiveInfinity(DIM);
             boxes[0] = new BoxNode(lo, hi, 0, 0, 0, 0, npts - 1);
             int jbox = 0;
             // Box index
@@ -284,6 +286,8 @@ namespace Isidore.Maths
         /// 2) the separation distances between points </returns>
         public Tuple<int, double> Nearest(Point pt)
         {
+            if (pt?.Comp.Length != DIM)
+                throw new ArgumentException("Query dimension must match the tree.", nameof(pt));
             int nrst = 0;
             // Stack for boxes waiting to be opened
             int[] task = new int[50];
@@ -351,6 +355,8 @@ namespace Isidore.Maths
         public Tuple<int[], double[]> LocateNear(Point pt, double r,
             int nmax = -1)
         {
+            if (pt?.Comp.Length != DIM)
+                throw new ArgumentException("Query dimension must match the tree.", nameof(pt));
             if (nmax < 0) nmax = ptss.Count;
             List<int> list = new List<int>();
             List<double> dists = new List<double>();
