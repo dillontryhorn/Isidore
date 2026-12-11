@@ -30,9 +30,8 @@ namespace Isidore_Tests
             // Checks that all the values are present
             int[] pArrSort = pArr.OrderBy(x => x).ToArray();
 
-            for (int idx = 1; idx > length; idx++)
-                if (pArrSort[idx] - pArrSort[idx - 1] != 0)
-                    return false;
+            if (!pArrSort.SequenceEqual(Enumerable.Range(0, length)))
+                return false;
 
             Console.WriteLine("Arr.Shuffle & Arr.Perutation Passed.");
             return true;
