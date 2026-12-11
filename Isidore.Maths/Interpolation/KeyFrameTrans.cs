@@ -107,40 +107,43 @@ namespace Isidore.Maths
         /// <returns> Interpolated transform </returns>
         public override Transform InterpolateToTime(double timePt)
         {
-            // Because Transform isn't cover by expressions,
-            // we need to explicitly express the interpolation
-
-            // Avoid redundancy by saving the current time's transform
-            if (HasCachedSample(timePt))
-                return currentValue;
-
-            // Outside bounds handler
-            if (timePt <= times[0] || !Animate)
-                currentValue = values[0];
-            else if (timePt >= times.Last())
-                currentValue = values.Last();
-            else
+            lock (timelineLock)
             {
-                // Finds closest matches
-                int idx = 0;
-                do { } while (times[++idx] <= timePt);
-                idx--;
+                // Because Transform isn't cover by expressions,
+                // we need to explicitly express the interpolation
 
-                // If on-point, don't interpolate
-                if (timePt == times[idx])
-                    currentValue = values[idx];
-                else // Linear interpolation
+                // Avoid redundancy by saving the current time's transform
+                if (HasCachedSample(timePt))
+                    return currentValue;
+
+                // Outside bounds handler
+                if (timePt <= times[0] || !Animate)
+                    currentValue = values[0];
+                else if (timePt >= times.Last())
+                    currentValue = values.Last();
+                else
                 {
-                    // Interpolation factor
-                    double fac = (timePt - times[idx]) /
-                         (times[idx + 1] - times[idx]);
+                    // Finds closest matches
+                    int idx = 0;
+                    do { } while (times[++idx] <= timePt);
+                    idx--;
 
-                    // Calls SLERP
-                    currentValue = Maths.Interpolate.Linear(values[idx],
-                        values[idx + 1], fac);
+                    // If on-point, don't interpolate
+                    if (timePt == times[idx])
+                        currentValue = values[idx];
+                    else // Linear interpolation
+                    {
+                        // Interpolation factor
+                        double fac = (timePt - times[idx]) /
+                             (times[idx + 1] - times[idx]);
+
+                        // Calls SLERP
+                        currentValue = Maths.Interpolate.Linear(values[idx],
+                            values[idx + 1], fac);
+                    }
                 }
+                return currentValue;
             }
-            return currentValue;
         }
 
         /// <summary>

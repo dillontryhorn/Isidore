@@ -17,6 +17,7 @@ namespace Isidore.Maths
         /// (false)
         /// </summary>
         public bool Animate = true;
+        protected readonly object timelineLock = new object();
         private bool sampledAnimate = true;
 
         /// <summary>
@@ -40,7 +41,7 @@ namespace Isidore.Maths
         /// </summary>
         public double CurrentTime
         {
-            get { return currentTime; }
+            get { lock (timelineLock) return currentTime; }
         }
         /// <summary>
         /// Instance current time (Saves unnecessary interpolations)
@@ -54,10 +55,13 @@ namespace Isidore.Maths
         {
             get
             {
-                if (Animate)
-                    return sampledAnimate || double.IsNaN(currentTime) ? currentValue : InterpolateToTime(currentTime);
-                else
-                    return values[0];
+                lock (timelineLock)
+                {
+                    if (Animate)
+                        return sampledAnimate || double.IsNaN(currentTime) ? currentValue : InterpolateToTime(currentTime);
+                    else
+                        return values[0];
+                }
             }
         }
         /// <summary>
@@ -220,45 +224,48 @@ namespace Isidore.Maths
         /// <returns> Interpolated transform </returns>
         public virtual T InterpolateToTime(double timePt)
         {
-            // Avoid redundancy by saving the current time's transform
-            if (HasCachedSample(timePt))
-                return currentValue;
-
-            // Outside bounds handler
-            if (timePt <= times[0] || !Animate)
-                currentValue = values[0];
-            else if (timePt >= times.Last())
-                currentValue = values.Last();
-            else
+            lock (timelineLock)
             {
-                // Finds closest matches
-                int idx = 0;
-                do {} while (times[++idx] <= timePt);
-                idx--;
+                // Avoid redundancy by saving the current time's transform
+                if (HasCachedSample(timePt))
+                    return currentValue;
 
-                // If on-point, don't interpolate
-                if (timePt == times[idx])
-                    currentValue = values[idx];
-                else // Linear interpolation
+                // Outside bounds handler
+                if (timePt <= times[0] || !Animate)
+                    currentValue = values[0];
+                else if (timePt >= times.Last())
+                    currentValue = values.Last();
+                else
                 {
-                    // Interpolation factor
-                    double fac = (timePt - times[idx]) /
-                         (times[idx + 1] - times[idx]);
+                    // Finds closest matches
+                    int idx = 0;
+                    do {} while (times[++idx] <= timePt);
+                    idx--;
 
-                    // Calls linear interpolation
-                    if (typeof(T) == typeof(Point))
+                    // If on-point, don't interpolate
+                    if (timePt == times[idx])
+                        currentValue = values[idx];
+                    else // Linear interpolation
                     {
-                        Point tempVal = Maths.Interpolate.Linear(
-                            values[idx] as Point, values[idx + 1] as Point,
-                            fac);
-                        currentValue = Operator.Convert<Point, T>(tempVal);
+                        // Interpolation factor
+                        double fac = (timePt - times[idx]) /
+                             (times[idx + 1] - times[idx]);
+
+                        // Calls linear interpolation
+                        if (typeof(T) == typeof(Point))
+                        {
+                            Point tempVal = Maths.Interpolate.Linear(
+                                values[idx] as Point, values[idx + 1] as Point,
+                                fac);
+                            currentValue = Operator.Convert<Point, T>(tempVal);
+                        }
+                        else
+                            currentValue = Maths.Interpolate.Linear(values[idx],
+                            values[idx + 1], fac);
                     }
-                    else
-                        currentValue = Maths.Interpolate.Linear(values[idx],
-                        values[idx + 1], fac);
                 }
+                return currentValue;
             }
-            return currentValue;
         }
 
         /// <summary>
