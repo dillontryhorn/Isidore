@@ -50,6 +50,7 @@ namespace Isidore.Models
         /// </summary>
         public KeyFrame<Point> NoisePosition { get { return noisePosition; } }
         private KeyFrame<Point> noisePosition;
+        private object walkLock = new object();
 
 
         /// <summary>
@@ -101,13 +102,13 @@ namespace Isidore.Models
         /// <returns></returns>
         public double GetVal(Point coord, double now)
         {
-            // Adds points beyond the last time
-            //if (noisePosition.Times.Length == 0 || now > LastTime)
-            if (now > LastTime)
-                ExtendTimeline(now);
-
-            // Interpolates to the noise position
-            Point iPt = noisePosition.InterpolateToTime(now);
+            Point iPt;
+            lock (walkLock)
+            {
+                if (now > LastTime)
+                    ExtendTimeline(now);
+                iPt = noisePosition.InterpolateToTime(now);
+            }
 
             // Adds in the coordinate
             iPt += coord;
@@ -186,7 +187,9 @@ namespace Isidore.Models
             newCopy.NoiseDirection = NoiseDirection.Clone();
             newCopy.NoiseSpeed = NoiseSpeed.Clone();
             newCopy.noiseTransform = noiseTransform.Clone();
-            newCopy.noisePosition = noisePosition.Clone();
+            newCopy.walkLock = new object();
+            lock (walkLock)
+                newCopy.noisePosition = noisePosition.Clone();
 
             return newCopy;
         }
