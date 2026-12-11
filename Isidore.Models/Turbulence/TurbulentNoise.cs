@@ -55,7 +55,7 @@ namespace Isidore.Models
             distFunc = DistFunc(noiseDist);
 
             // Makes certain the standard normal flag is set
-            noiseFunc.StandardNormal = true;
+            ((PerlinNoiseFunction)this.noiseFunc).StandardNormal = true;
         }
 
         #endregion Constructors
