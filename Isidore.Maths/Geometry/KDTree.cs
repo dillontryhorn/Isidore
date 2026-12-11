@@ -63,7 +63,7 @@ namespace Isidore.Maths
             // Calculates and allocates for the total number of box nodes
             double M = Math.Pow(2.0, Math.Ceiling(Math.Log(npts, 2)));
             int nboxes = (int)Math.Min(M - 1, 2 * npts - 0.5 * M - 1);
-            boxes = new BoxNode[nboxes];
+            boxes = new BoxNode[Math.Max(1, nboxes)];
 
             // Copies each point's location components into a 
             // contiguous array
@@ -84,7 +84,7 @@ namespace Isidore.Maths
             taskmom[1] = 0;
             // Dimension index
             taskdim[1] = 0;
-            int nowtask = 1;
+            int nowtask = npts > 2 ? 1 : 0;
             // Main loop
             while (nowtask > 0)
             {
