@@ -279,16 +279,33 @@ namespace Isidore.Matlab
         /// <returns> Array of data extracted in MatLab </returns>
         public static double[,] Read(string fileName, string variable)
         {
-            DirectoryInfo di = new DirectoryInfo("./");
-            String strAppDir = di.FullName;
-            MLApp.MLApp matlab = new MLApp.MLApp();
-            matlab.Execute("cd '" + strAppDir + "';");
+            string path = Path.GetFullPath(fileName).Replace("'", "''");
+            string field = variable.Replace("'", "''");
+            string temp = "isidoreMat" + Guid.NewGuid().ToString("N");
+            var server = Type.GetTypeFromProgID("Matlab.Application.Single", true);
+            var matlab = (MLApp.MLApp)Activator.CreateInstance(server);
+            try
+            {
+                ExecuteChecked(matlab, $"{temp}=load('{path}','{field}'); {temp}={temp}.('{field}');");
+                object result = matlab.GetVariable(temp, "base");
+                if (result is double scalar)
+                    return new double[,] { { scalar } };
+                return (double[,])result;
+            }
+            finally
+            {
+                try { matlab.Quit(); }
+                finally { System.Runtime.InteropServices.Marshal.ReleaseComObject(matlab); }
+            }
+        }
 
-            double[,] m = matlab.GetVariable(variable, "base");
-
-            matlab.Quit();
-
-            return m;
+        private static void ExecuteChecked(MLApp.MLApp matlab, string command)
+        {
+            string exception = "isidoreError" + Guid.NewGuid().ToString("N");
+            string error = matlab.Execute($"try, {command} catch {exception}, " +
+                $"disp({exception}.message); clear {exception}; end;");
+            if (!string.IsNullOrWhiteSpace(error))
+                throw new InvalidOperationException(error.Trim());
         }
     }
 }
