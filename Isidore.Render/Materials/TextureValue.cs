@@ -90,7 +90,7 @@
             // the intersect point to the local frame of reference.
             if(anchorTextureToBody)
             {
-                Maths.Transform trans = iData.Body.Local2World;
+                Maths.Transform trans = iData.Local2World;
                 // Overwrites the reference with a clone
                 iPt = iPt.CopyTransform(trans, false);
             }

@@ -118,7 +118,7 @@ namespace Isidore.Render
             ProceduralPoint pt0, pt1;
             double unitDist, smoothDist;
             Vector minDistDir;
-            double val = ProcessData(iPt, ray.IntersectData.Body.Local2World,
+            double val = ProcessData(iPt, ray.IntersectData.Local2World,
                 ray.Time, out pt0, out pt1, out unitDist, out smoothDist,
                 out minDistDir);
 
@@ -142,7 +142,7 @@ namespace Isidore.Render
 
                         // Turbulence associated with the mapped point
                         val = ProcessData(pPt,
-                            ray.IntersectData.Body.Local2World, ray.Time,
+                            ray.IntersectData.Local2World, ray.Time,
                             out pt0, out pt1, out unitDist, out smoothDist,
                             out minDistDir);
                         break;
@@ -153,7 +153,7 @@ namespace Isidore.Render
 
                         // Perturbed value
                         double valP = ProcessData(pPt,
-                            ray.IntersectData.Body.Local2World, ray.Time,
+                            ray.IntersectData.Local2World, ray.Time,
                             out pt0, out pt1, out unitDist, out smoothDist,
                             out minDistDir);
 

@@ -117,7 +117,7 @@ namespace Isidore.Render
                 double unitDist, smoothDist;
                 Vector minDistDir;
                 val = ProcessData(ray.IntersectData.IntersectPt, 
-                    ray.IntersectData.Body.Local2World, ray.Time, out pt0, 
+                    ray.IntersectData.Local2World, ray.Time, out pt0, 
                     out pt1, out unitDist, out smoothDist, out minDistDir);
             }
 
@@ -345,7 +345,7 @@ namespace Isidore.Render
             // the intersect point to the local frame of reference.
             if (anchorTextureToBody)
             {
-                Transform trans = ray.IntersectData.Body.Local2World;
+                Transform trans = ray.IntersectData.Local2World;
                 // Overwrites the reference point with a clone
                 iPt = iPt.CopyTransform(trans, false);
 

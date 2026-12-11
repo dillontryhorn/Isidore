@@ -36,6 +36,11 @@ namespace Isidore.Render
         /// </summary>
         public Body Body;
 
+        internal Transform HitTransform { get; set; }
+
+        /// <summary>Local-to-world transform used to evaluate this hit.</summary>
+        public Transform Local2World { get { return HitTransform ?? Body.Local2World; } }
+
         /// <summary>
         /// Intersection data that is specific to each subclass
         /// of the body class
@@ -229,6 +234,7 @@ namespace Isidore.Render
             NewInst.Travel = Travel;
             NewInst.IntersectPt = IntersectPt.Clone();
             NewInst.Body = Body;
+            NewInst.HitTransform = HitTransform;
 
             if (Properties != null)
                 NewInst.Properties = Properties.Clone();

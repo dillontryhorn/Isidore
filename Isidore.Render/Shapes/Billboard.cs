@@ -17,6 +17,7 @@ namespace Isidore.Render
         /// Billboard's lower corner in global space
         /// </summary>
         private Point globalLowerCorner;
+        private object geometryLock = new object();
 
         /// <summary>
         /// Billboard lower corner, effectively the transformation
@@ -178,38 +179,41 @@ namespace Isidore.Render
         /// <param name="force"> Forces AdvanceToTime to run even if the time is the same </param>
         override public void AdvanceToTime(double now, bool force=false)
         {
-            // Checks to see if time is different
-            if (!force && now == CurrentTime)
-                return;
+            lock (geometryLock)
+            {
+                // Checks to see if time is different
+                if (!force && now == CurrentTime)
+                    return;
 
-            // Updates transform time line via virtual definition in Item class
-            base.AdvanceToTime(now, force);
+                // Updates transform time line via virtual definition in Item class
+                base.AdvanceToTime(now, force);
 
-            // Updates the lower corner, surface normal, up direction
-            // in global space for the current time
-            globalLowerCorner = lowerCorner.
-                CopyTransform(TransformTimeLine.CurrentValue);
-            globalSurfaceNormal = LocalSurfaceNormal.
-                CopyTransform(TransformTimeLine.CurrentValue);
-            globalUpDirection = LocalUpDirection.
-                CopyTransform(TransformTimeLine.CurrentValue);
+                // Updates the lower corner, surface normal, up direction
+                // in global space for the current time
+                globalLowerCorner = lowerCorner.
+                    CopyTransform(TransformTimeLine.CurrentValue);
+                globalSurfaceNormal = LocalSurfaceNormal.
+                    CopyTransform(TransformTimeLine.CurrentValue);
+                globalUpDirection = LocalUpDirection.
+                    CopyTransform(TransformTimeLine.CurrentValue);
 
-            // Updates the current width and height
-            currWidth = KeyWidths.InterpolateToTime(now);
-            currHeight = KeyHeights.InterpolateToTime(now);
+                // Updates the current width and height
+                currWidth = KeyWidths.InterpolateToTime(now);
+                currHeight = KeyHeights.InterpolateToTime(now);
 
-            // Major axis if the surface normal
-            majorAxis = globalSurfaceNormal.MajorAxis();
-            A = (Vector)globalLowerCorner.CopyReduceComponent(majorAxis);
-            AB = -currWidth * globalSurfaceNormal.Cross(globalUpDirection);
-            AB.ReduceComponent(majorAxis);
-            AD = Height * globalUpDirection.CopyReduceComponent(majorAxis);
-            ABpDC = 2.0 * AB;
-            ADpBC = 2.0 * AD;
+                // Major axis if the surface normal
+                majorAxis = globalSurfaceNormal.MajorAxis();
+                A = (Vector)globalLowerCorner.CopyReduceComponent(majorAxis);
+                AB = -currWidth * globalSurfaceNormal.Cross(globalUpDirection);
+                AB.ReduceComponent(majorAxis);
+                AD = currHeight * globalUpDirection.CopyReduceComponent(majorAxis);
+                ABpDC = 2.0 * AB;
+                ADpBC = 2.0 * AD;
 
-            // U,V Determinants
-            denU = Det(AD.Comp, ABpDC.Comp);
-            denV = Det(AB.Comp, ADpBC.Comp);
+                // U,V Determinants
+                denU = Det(AD.Comp, ABpDC.Comp);
+                denV = Det(AB.Comp, ADpBC.Comp);
+            }
         }
 
         /// <summary>
@@ -233,66 +237,69 @@ namespace Isidore.Render
         /// <returns> Intersect flag (true = intersection) </returns>
         public override bool Intersect(ref RenderRay ray)
         {
-            // If the shape isn't on, it should count as a miss
-            if (!On)
-                return false;
+            lock (geometryLock)
+            {
+                // If the shape isn't on, it should count as a miss
+                if (!On)
+                    return false;
 
-            // Checks the ray's time and sets the shape to the same time
-            // Probably does a similar check in each child class
-            if (ray.Time != CurrentTime)
-                AdvanceToTime(ray.Time);
+                // Checks the ray's time and sets the shape to the same time
+                // Probably does a similar check in each child class
+                if (ray.Time != CurrentTime)
+                    AdvanceToTime(ray.Time);
 
-            // Incidence angle cosine
-            double cosIncAng = -ray.Dir.Dot(globalSurfaceNormal);
+                // Incidence angle cosine
+                double cosIncAng = -ray.Dir.Dot(globalSurfaceNormal);
 
-            // Back face check
-            if (!IntersectBackFaces && cosIncAng < 0)
-                return false;
+                // Back face check
+                if (!IntersectBackFaces && cosIncAng < 0)
+                    return false;
 
-            // Finds travel distance to plane
-            Vector AP = new Vector(ray.Origin - globalLowerCorner); // separation
-            double t = AP.Dot(globalSurfaceNormal)/cosIncAng;
+                // Finds travel distance to plane
+                Vector AP = new Vector(ray.Origin - globalLowerCorner); // separation
+                double t = AP.Dot(globalSurfaceNormal)/cosIncAng;
 
-            // If farther than current hit, too close, or in negative space, 
-            // returns hit=false
-            if (t > ray.IntersectData.Travel || t < ray.MinimumTravel) return false;
+                // If farther than current hit, too close, or in negative space,
+                // returns hit=false
+                if (t > ray.IntersectData.Travel || t < ray.MinimumTravel) return false;
 
-            // Finds closest planar axis (A 2D vector)
-            Vector M = (Vector)ray.Origin + ray.Dir * t;
-            M.ReduceComponent(majorAxis);
-            Vector AM = M - A;
+                // Finds closest planar axis (A 2D vector)
+                Vector M = (Vector)ray.Origin + ray.Dir * t;
+                M.ReduceComponent(majorAxis);
+                Vector AM = M - A;
 
-            // U,V coordinates are used for calculating the hit operator
-            double u = double.NaN;
-            // V coordinate
-            double v = -Det(AM.Comp, ABpDC.Comp) / denV;
-            if (v < 0 || v >= 1)
-                return false;
-            // U coordinate
-            u = Det(AM.Comp, ADpBC.Comp) / denU;
-            if (u < 0 || u >= 1)
-                return false;
+                // U,V coordinates are used for calculating the hit operator
+                double u = double.NaN;
+                // V coordinate
+                double v = -Det(AM.Comp, ABpDC.Comp) / denV;
+                if (v < 0 || v >= 1)
+                    return false;
+                // U coordinate
+                u = Det(AM.Comp, ADpBC.Comp) / denU;
+                if (u < 0 || u >= 1)
+                    return false;
 
-            // Applies alpha mapping
-            if (UseAlpha)
-            { 
-                // Finds the alpha value from the UV coordinates
-                bool alphaHit = getAlpha(u, v);
+                // Applies alpha mapping
+                if (UseAlpha)
+                {
+                    // Finds the alpha value from the UV coordinates
+                    bool alphaHit = getAlpha(u, v);
 
-                if (!alphaHit) return false;
+                    if (!alphaHit) return false;
+                }
+
+                // Intersect point
+                Point intPt = ray.Origin + (Point)ray.Dir * t;
+
+                // Creates new intersection data
+                ShapeSpecificData sData = new ShapeSpecificData(
+                    globalSurfaceNormal, cosIncAng, u, v);
+                IntersectData iData = new IntersectData(true, t, intPt,
+                    this, sData) { HitTransform = Local2World };
+                ray.IntersectData = iData;
+
+                return true;
             }
-
-            // Intersect point
-            Point intPt = ray.Origin + (Point)ray.Dir * t;
-
-            // Creates new intersection data
-            ShapeSpecificData sData = new ShapeSpecificData(
-                globalSurfaceNormal, cosIncAng, u, v);
-            IntersectData iData = new IntersectData(true, t, intPt,
-                this, sData);
-            ray.IntersectData = iData;
-
-            return true;
         }
 
         /// <summary>
@@ -310,17 +317,20 @@ namespace Isidore.Render
         /// <returns> Clone copy of this instance </returns>
         new protected Shape CloneImp()
         {
-            Billboard newCopy = (Billboard)MemberwiseClone();
+            lock (geometryLock)
+            {
+                Billboard newCopy = (Billboard)MemberwiseClone();
 
-            // Deep copy
-            DeepCopyOverride(ref newCopy);
+                // Deep copy
+                DeepCopyOverride(ref newCopy);
 
-            // If the current time has been set, then this should set
-            // the interpolated members in the copy
-            if (!double.IsNaN(CurrentTime))
-                newCopy.AdvanceToTime(CurrentTime, true);
+                // If the current time has been set, then this should set
+                // the interpolated members in the copy
+                if (!double.IsNaN(CurrentTime))
+                    newCopy.AdvanceToTime(CurrentTime, true);
 
-            return newCopy;
+                return newCopy;
+            }
         }
 
         /// <summary>
@@ -330,6 +340,7 @@ namespace Isidore.Render
         /// <param name="copy"> Clone copy </param>
         protected void DeepCopyOverride(ref Billboard copy)
         {
+            copy.geometryLock = new object();
             // Base copy
             Shape baseCast = copy; // This is a shallow copy
             DeepCopyOverride(ref baseCast);
