@@ -171,10 +171,10 @@ namespace Isidore.Render
             // Converts the vertice arrays to a vertex list
             localVertices = new Vertices();
             var vplen1 = vertexPositions.GetLength(1);
-            var vnlen = vertexNormals.GetLength(0);
-            var vnlen1 = vertexNormals.GetLength(1);
-            var vtlen = vertexUV.GetLength(0);
-            var vtlen1 = vertexUV.GetLength(1);
+            var vnlen = vertexNormals?.GetLength(0) ?? 0;
+            var vnlen1 = vertexNormals?.GetLength(1) ?? 0;
+            var vtlen = vertexUV?.GetLength(0) ?? 0;
+            var vtlen1 = vertexUV?.GetLength(1) ?? 0;
             for(int vidx = 0; vidx < vertexPositions.GetLength(0); vidx++)
             {
                 // Vertex position
