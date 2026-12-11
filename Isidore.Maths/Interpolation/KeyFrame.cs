@@ -127,29 +127,13 @@ namespace Isidore.Maths
             List<T> lVals = values.ToList();
             List<double> lTimes = times.ToList();
 
-            // If the time is greater than the last time line, then adds on
-            if (timeStamp > times.GetLowerBound(0))
+            int index = lTimes.BinarySearch(timeStamp);
+            if (index >= 0)
+                lVals[index] = newValue;
+            else
             {
-                lVals.Add(newValue);
-                lTimes.Add(timeStamp);
-            }
-            else // Finds insert index
-            {
-                int idx = 0;
-                if (this.values.Length > 0)
-                    while (timeStamp > times[idx])
-                        idx++;
-                // if the time already exists, replaces
-                if (timeStamp == times[idx])
-                {
-                    lVals[idx] = newValue;
-                    lTimes[idx] = timeStamp;
-                }
-                else // otherwise, inserts
-                {
-                    lVals.Insert(idx, newValue);
-                    lTimes.Insert(idx, timeStamp);
-                }
+                lTimes.Insert(~index, timeStamp);
+                lVals.Insert(~index, newValue);
             }
             // Cast back to an array
             values = lVals.ToArray();
