@@ -146,9 +146,12 @@ namespace Isidore.Load
                     if (line.StartsWith("ZONE", StringComparison.OrdinalIgnoreCase)) zone = true;
                     if (!zone) continue;
 
-                    if (line.StartsWith("DT=", StringComparison.OrdinalIgnoreCase))
+                    char first = line[0];
+                    if (char.IsDigit(first) || first == '-' || first == '+' || first == '.' ||
+                        line.StartsWith("NaN", StringComparison.OrdinalIgnoreCase) ||
+                        line.StartsWith("Infinity", StringComparison.OrdinalIgnoreCase))
                     {
-                        firstLine = reader.ReadLine();
+                        firstLine = line;
                         break;
                     }
                     foreach (Match match in Dimension.Matches(line))
