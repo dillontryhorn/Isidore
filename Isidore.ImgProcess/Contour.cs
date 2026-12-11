@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using Isidore.Maths;
 
 namespace Isidore.ImgProcess
@@ -159,85 +160,50 @@ namespace Isidore.ImgProcess
 				--xStart; // Moves back
 			xStart++;
 
-			// checks for more connected pixels
-			int x0 = xStart;
-			int y0 = yStart;
-			int dir = 0;
-			int x1, y1;
-			int lenChain = xLen * yLen; //To avoid running out of memory
-            int[] tChain = new int[lenChain];
-			int[] tx = new int[lenChain];
-			int[] ty = new int[lenChain];
+            int currentX = xStart;
+            int currentY = yStart;
+            var steps = new List<int>();
+            var xs = new List<int>();
+            var ys = new List<int>();
+            var visited = new HashSet<Tuple<int, int, int>>();
+            int searchDirection = 4; // The pixel immediately west is outside.
+            xMin = xMax = xStart;
+            yMin = yMax = yStart;
 
-			// Checks direction of neighboring pixel
-			for (; ; )
-			{
-				//Finds neighbor in direction dir
-				if (Probe(img, x0, y0, dir, out x1, out y1))
-					break;
+            while (true)
+            {
+                int direction = searchDirection;
+                int nextX, nextY;
+                while (!Probe(img, currentX, currentY, direction, out nextX, out nextY))
+                {
+                    direction = (direction + 7) % 8;
+                    if (direction == searchDirection)
+                    {
+                        x[0] = currentX;
+                        y[0] = currentY;
+                        return; // Isolated pixel.
+                    }
+                }
 
-				// Changes direction
-				dir++;
+                xs.Add(currentX);
+                ys.Add(currentY);
+                steps.Add(direction);
+                xMin = Math.Min(xMin, currentX);
+                xMax = Math.Max(xMax, currentX);
+                yMin = Math.Min(yMin, currentY);
+                yMax = Math.Max(yMax, currentY);
+                if (!visited.Add(Tuple.Create(currentX, currentY, direction)))
+                    break;
 
-				// Full rotation & no positive probes, then lone point
-				if (dir == 8)
-				{
-					x[0] = x0;
-					y[0] = y0;
-					Chain[0] = 0;
-					return;
-				}
-			}
-
-			// Follows the edge clockwise, builds Freeman chain
-			int counter = 0;
-			int dir0 = 1; // up & right
-			for (; ; )
-			{
-				if (counter >= lenChain)
-					break;
-
-				// Next point
-				int dir1 = Neighbor(img, x0, y0, dir0, out x1, out y1);
-
-				// Records direction
-				tx[counter] = x0;
-				ty[counter] = y0;
-				tChain[counter++] = dir1;
-
-				// Checks if chain has closed
-				if (x0 == xStart && y0 == yStart && counter > 1)
-					if (dir1 == tChain[0] ||
-						 Math.Abs(dir1 - tChain[0]) == 1)
-					{
-						x = new int[counter];
-						y = new int[counter];
-						Chain = new int[counter];
-						for (int Idx = 0; Idx < counter; Idx++)
-						{
-							x[Idx] = tx[Idx];
-							y[Idx] = ty[Idx];
-							Chain[Idx] = tChain[Idx];
-						}
-						return;
-					}
-
-				// Update current state
-				x0 = x1;
-				y0 = y1;
-				dir0 = dir1;
-
-                // bounding box check
-                if (xMax < x1)
-                    xMax = x1;
-                else if (xMin > x1)
-                    xMin = x1;
-                if (yMax < y1)
-                    yMax = y1;
-                else if (yMin > y1)
-                    yMin = y1;
-			}
-		}
+                // Resume clockwise from the last exterior neighbor.
+                searchDirection = (direction + 2 + direction % 2) % 8;
+                currentX = nextX;
+                currentY = nextY;
+            }
+            x = xs.ToArray();
+            y = ys.ToArray();
+            Chain = steps.ToArray();
+        }
 
         /// <summary>
         /// Probes neighboring pixel in vector x0,y0,dir
@@ -290,47 +256,6 @@ namespace Isidore.ImgProcess
                 return Operator<T>.LessThan(img[X, Y], contVal);
 			}
 		}
-
-        /// <summary>
-        /// Finds the direction and location of the next contour pixel
-        /// </summary>
-        /// <param name="img"> Input image </param>
-        /// <param name="x0"> Pixel X location </param>
-        /// <param name="y0"> Pixel Y location </param>
-        /// <param name="dir0"> Initial probe direction </param>
-        /// <param name="x1"> Updated pixel X location </param>
-        /// <param name="y1"> Updated pixel Y location </param>
-        /// <returns> Direction of next contour pixel </returns>
-		private int Neighbor(T[,] img, int x0, int y0, int dir0, 
-            out int x1, out int y1)
-		{
-			int dir1;
-			x1 = 0;
-			y1 = 0;
-
-			// Determines next direction, clockwise rotation
-			if (dir0 % 2 == 0)
-				dir1 = dir0 + 2;
-			else
-				dir1 = dir0 + 1;
-
-			// limits rotation
-			if (dir1 > 7)
-				dir1 -= 8;
-
-			// Probes neighbors
-			for (int Idx = 0; Idx < 8; Idx++)
-			{
-				if (Probe(img, x0, y0, dir1, out x1, out y1))
-					return dir1;
-				else
-					if (--dir1 < 0)
-						dir1 += 8;
-			}
-
-			// Should never get here
-			return int.MinValue;
-        }
 
         # endregion Methods
     }
