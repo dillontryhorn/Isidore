@@ -96,7 +96,7 @@ namespace Isidore.Load
                             }
                             polygon.Add(index);
                         }
-                        faces.Add(polygon.Take(3).ToArray());
+                        Triangulate(polygon, vertices, faces);
                         break;
                 }
             }
@@ -113,5 +113,58 @@ namespace Isidore.Load
             return offset;
         }
 
+        private static void Triangulate(List<int> corners, Vertices vertices, List<int[]> faces)
+        {
+            if (corners.Count < 3)
+                throw new FormatException("An OBJ face requires at least three corners.");
+            if (corners.Count > 3)
+            {
+                // Project onto the coordinate plane with the largest signed area.
+                double[] area = new double[3];
+                for (int i = 0; i < corners.Count; i++)
+                {
+                    var a = vertices[corners[i]].Position.Comp;
+                    var b = vertices[corners[(i + 1) % corners.Count]].Position.Comp;
+                    for (int axis = 0; axis < 3; axis++)
+                    {
+                        int x = (axis + 1) % 3, y = (axis + 2) % 3;
+                        area[axis] += a[x] * b[y] - a[y] * b[x];
+                    }
+                }
+                int normalAxis = 0;
+                for (int axis = 1; axis < 3; axis++)
+                    if (Math.Abs(area[axis]) > Math.Abs(area[normalAxis])) normalAxis = axis;
+                int u = (normalAxis + 1) % 3, v = (normalAxis + 2) % 3;
+                int winding = Math.Sign(area[normalAxis]);
+                double Turn(int first, int second, int third)
+                {
+                    var a = vertices[first].Position.Comp;
+                    var b = vertices[second].Position.Comp;
+                    var c = vertices[third].Position.Comp;
+                    return winding * ((b[u]-a[u]) * (c[v]-a[v]) - (b[v]-a[v]) * (c[u]-a[u]));
+                }
+
+                while (corners.Count > 3)
+                {
+                    int ear = -1;
+                    for (int i = 0; i < corners.Count; i++)
+                    {
+                        int a = corners[(i + corners.Count - 1) % corners.Count];
+                        int b = corners[i], c = corners[(i + 1) % corners.Count];
+                        if (Turn(a, b, c) <= 0) continue;
+                        if (corners.Any(p => p != a && p != b && p != c &&
+                            Turn(a, b, p) >= 0 && Turn(b, c, p) >= 0 && Turn(c, a, p) >= 0))
+                            continue;
+                        faces.Add(new[] { a, b, c });
+                        ear = i;
+                        break;
+                    }
+                    if (ear < 0)
+                        throw new FormatException("Cannot triangulate a degenerate or non-simple OBJ face.");
+                    corners.RemoveAt(ear);
+                }
+            }
+            faces.Add(corners.ToArray());
+        }
     }
 }
