@@ -39,7 +39,8 @@ namespace Isidore.ImgProcess
             double[,] G1 = SobelTuple.Item3;
 
             double[] minMax = Stats.MinMax(Mag);
-            Mag = Operator.Divide(Mag, minMax[1]);
+            if (minMax[1] > 0)
+                Mag = Operator.Divide(Mag, minMax[1]);
 
             // Step 3, 4, & 5: Gradient edge angle, 
             // Directional bins, & Edge Thinning
