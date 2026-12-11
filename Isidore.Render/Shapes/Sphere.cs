@@ -301,7 +301,7 @@ namespace Isidore.Render
             DeepCopyOverride(ref baseCast);
 
             //protected Maths.Sphere sphere;
-            copy.sphere = sphere.Clone();
+            copy.sphere = sphere?.Clone();
 
             //protected Point center;
             copy.center = center.Clone();
