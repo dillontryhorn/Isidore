@@ -189,7 +189,15 @@ namespace Isidore.Models
             newCopy.noiseTransform = noiseTransform.Clone();
             newCopy.walkLock = new object();
             lock (walkLock)
+            {
                 newCopy.noisePosition = noisePosition.Clone();
+                Point[] positions = newCopy.noisePosition.Values;
+                for (int index = 0; index < positions.Length; index++)
+                    positions[index] = positions[index].Clone();
+                double time = noisePosition.CurrentTime;
+                if (!double.IsNaN(time))
+                    newCopy.noisePosition.InterpolateToTime(time);
+            }
 
             return newCopy;
         }

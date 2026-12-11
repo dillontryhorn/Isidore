@@ -25,6 +25,27 @@ namespace Isidore_Tests
             Console.WriteLine("\n-Starting WFS Turbulence Point Check");
 
             //////////////////////////////////////////
+            // Verify that a fresh clone and an advanced walk own their mutable state.
+            var original = new TurbulencePointWFS(timestep: 0.125);
+            var reference = new Point(1, 2, 3);
+            original.ReferencePoints.Add(reference);
+            var fresh = original.Clone();
+            if (fresh.ReferencePoints[0] != reference || fresh.LastTime != original.LastTime)
+                return false;
+            fresh.ReferencePoints.Clear();
+            fresh.Comp[0] = 3;
+            if (original.ReferencePoints.Count != 1 || original.Comp[0] != 0)
+                return false;
+            original.GetVal(reference, 0.25);
+            var advanced = original.Clone();
+            if (advanced.NoisePosition.CurrentTime != original.NoisePosition.CurrentTime ||
+                !advanced.NoisePosition.CurrentValue.Comp.SequenceEqual(original.NoisePosition.CurrentValue.Comp))
+                return false;
+            advanced.NoisePosition.Values[0].Comp[0] += 1;
+            advanced.GetVal(reference, 0.75);
+            if (original.NoisePosition.Values[0].Comp[0] != 0 || advanced.LastTime <= original.LastTime)
+                return false;
+
             // Points to measure & simulation time
             //////////////////////////////////////////
 
