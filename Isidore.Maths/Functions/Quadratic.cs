@@ -17,16 +17,21 @@ namespace Isidore.Maths
             // Finds square of discriminant
             double D = B * B - 4.0 * A * C;
 
-            // If discriminant is zero or less, there's no solution
-            if (D <= 0)
+            if (D < 0)
                 return new double[]{double.NaN, double.NaN};
+
+            if (D == 0)
+            {
+                double root = -B / (2.0 * A);
+                return new double[] { root, root };
+            }
 
             // Now calculates the discriminant
             D = Math.Sqrt(D);
 
             // This approach help negate small number error when B ~ D
             // Quadratic portion of the solution
-            double quad = -0.5*(B + Math.Sign(B)*D);
+            double quad = -0.5*(B + (B >= 0 ? D : -D));
             double t0 = quad / A; // B << or on the order of A and C
             double t1 = C / quad; // B >> A or C
 
