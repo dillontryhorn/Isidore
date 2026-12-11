@@ -96,6 +96,7 @@ namespace Isidore.Maths
         {
             for (int idx = 0; idx < values.Length; idx++)
                 values[idx] = transform * values[idx];
+            RefreshCurrentValue();
         }
 
         /// <summary>
@@ -104,15 +105,14 @@ namespace Isidore.Maths
         /// </summary>
         /// <param name="timePt"> time point to interpolate to </param>
         /// <returns> Interpolated transform </returns>
-        new public Transform InterpolateToTime(double timePt)
+        public override Transform InterpolateToTime(double timePt)
         {
             // Because Transform isn't cover by expressions,
             // we need to explicitly express the interpolation
 
             // Avoid redundancy by saving the current time's transform
-            if (timePt == currentTime)
+            if (HasCachedSample(timePt))
                 return currentValue;
-            currentTime = timePt;
 
             // Outside bounds handler
             if (timePt <= times[0] || !Animate)

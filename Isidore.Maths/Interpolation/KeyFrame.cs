@@ -17,6 +17,7 @@ namespace Isidore.Maths
         /// (false)
         /// </summary>
         public bool Animate = true;
+        private bool sampledAnimate = true;
 
         /// <summary>
         /// Interpolation method.  Options: "linear" = linear transformation
@@ -54,7 +55,7 @@ namespace Isidore.Maths
             get
             {
                 if (Animate)
-                    return currentValue;
+                    return sampledAnimate || double.IsNaN(currentTime) ? currentValue : InterpolateToTime(currentTime);
                 else
                     return values[0];
             }
@@ -138,6 +139,7 @@ namespace Isidore.Maths
             // Cast back to an array
             values = lVals.ToArray();
             times = lTimes.ToArray();
+            RefreshCurrentValue();
         }
 
         /// <summary>
@@ -152,6 +154,7 @@ namespace Isidore.Maths
             lTimes.RemoveAt(idx);
             values = lVals.ToArray();
             times = lTimes.ToArray();
+            RefreshCurrentValue();
         }
 
         /// <summary>
@@ -185,7 +188,8 @@ namespace Isidore.Maths
 
             times = timePts.ToArray();
             values = mVals;
-            InterpolateToTime(thisCurrTime);
+            currentTime = thisCurrTime;
+            RefreshCurrentValue();
         }
 
         /// <summary>
@@ -195,6 +199,7 @@ namespace Isidore.Maths
         public void Scale(T scalar)
         {
             values = Operator.Multiply(scalar, values);
+            RefreshCurrentValue();
         }
 
         /// <summary>
@@ -204,6 +209,7 @@ namespace Isidore.Maths
         public void Offset(T scalar)
         {
             values = Operator.Add(scalar, values);
+            RefreshCurrentValue();
         }
 
         /// <summary>
@@ -212,12 +218,11 @@ namespace Isidore.Maths
         /// </summary>
         /// <param name="timePt"> time point to interpolate to </param>
         /// <returns> Interpolated transform </returns>
-        public T InterpolateToTime(double timePt)
+        public virtual T InterpolateToTime(double timePt)
         {
             // Avoid redundancy by saving the current time's transform
-            if (timePt == currentTime)
+            if (HasCachedSample(timePt))
                 return currentValue;
-            currentTime = timePt;
 
             // Outside bounds handler
             if (timePt <= times[0] || !Animate)
@@ -266,6 +271,26 @@ namespace Isidore.Maths
                 (double[])times.Clone(), Interpolation);
             newPath.Animate = Animate;
             return newPath;
+        }
+
+        /// <summary>Checks both inputs of the cached sample and records the requested state.</summary>
+        protected bool HasCachedSample(double time)
+        {
+            bool cached = time == currentTime && sampledAnimate == Animate;
+            currentTime = time;
+            sampledAnimate = Animate;
+            return cached;
+        }
+
+        /// <summary>Resamples the current time after a change to the key values.</summary>
+        protected void RefreshCurrentValue()
+        {
+            double time = currentTime;
+            currentTime = double.NaN;
+            if (times.Length == 0)
+                currentValue = default(T);
+            else if (!double.IsNaN(time))
+                InterpolateToTime(time);
         }
 
         # endregion Methods
