@@ -152,7 +152,7 @@ namespace Isidore.Load
             string line, char delimiter = ' ')
         {
             double[] v = line.Split(delimiter).
-                    Select(t => double.Parse(t)).ToArray();
+                    Select(t => double.Parse(t, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
             list.Add(v);
         }
     }
