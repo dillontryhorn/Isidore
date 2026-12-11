@@ -242,7 +242,7 @@
         new public Normal Sq()
         {
             // This ensures the return is a Normal & not a Vector
-            return base.Sq() as Normal;
+            return new Normal(base.Sq());
         }
 
         /// <summary>
@@ -252,7 +252,7 @@
         /// <returns> normal square root </returns>
         new public Normal Sqrt()
         {
-            return base.Sqrt() as Normal;
+            return new Normal(base.Sqrt());
         }
 
         /// <summary>
@@ -261,7 +261,7 @@
         /// <returns> Normalized Normal</returns>
         new public Normal CopyNormalize()
         {
-            return base.CopyNormalize() as Normal;
+            return new Normal(base.CopyNormalize());
         }
 
         /// <summary>
@@ -271,7 +271,7 @@
         /// <returns> Cross product </returns>
         public Normal Cross(Normal v1)
         {
-            return Cross(v1 as Vector) as Normal;
+            return Cross(this, v1);
         }
 
         /// <summary>
@@ -293,7 +293,7 @@
         /// <returns> Minimum normal </returns>
         public Normal Min(Normal v0, Normal v1)
         {
-            return Min(v0 as Vector, v1 as Vector) as Normal;
+            return new Normal(base.Min(v0, v1));
 
         }
 
@@ -316,7 +316,7 @@
         /// <returns> Maximum normal </returns>
         public Normal Max(Normal v0, Normal v1)
         {
-            return Max(v0 as Vector, v1 as Vector) as Normal;
+            return new Normal(base.Max(v0, v1));
         }
 
         /// <summary>
@@ -372,7 +372,7 @@
         /// <returns> Cross product </returns>
         static public Normal Cross(Normal v0, Normal v1)
         {
-            return Vector.Cross(v0 as Vector, v1 as Vector) as Normal;
+            return new Normal(Vector.Cross(v0, v1));
         }
 
         /// <summary>

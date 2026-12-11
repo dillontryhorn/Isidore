@@ -387,7 +387,7 @@ namespace Isidore.Maths
         /// <returns> Minimum vector </returns>
         public Vector Min(Vector v0, Vector v1)
         {
-            Vector v = new Vector(v0);
+            Vector v = v0.Clone();
             for (int idx = 0; idx < v0.Comp.Length; idx++)
                 v.Comp[idx] = (v.Comp[idx] > v1.Comp[idx]) ? 
                     v1.Comp[idx] : v.Comp[idx];
@@ -413,7 +413,7 @@ namespace Isidore.Maths
         /// <returns> Maximum vector </returns>
         public Vector Max(Vector v0, Vector v1)
         {
-            Vector v = new Vector(v0);
+            Vector v = v0.Clone();
             for (int idx = 0; idx < v0.Comp.Length; idx++)
                 v.Comp[idx] = (v.Comp[idx] < v1.Comp[idx]) ? 
                     v1.Comp[idx] : v.Comp[idx];
