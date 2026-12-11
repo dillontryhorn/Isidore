@@ -1,4 +1,6 @@
-﻿namespace Isidore.Maths
+﻿using System;
+
+namespace Isidore.Maths
 {
     public static partial class Stats
     {
@@ -11,7 +13,7 @@
         /// <returns> Array mean </returns>
         public static int Mean(int[] arr)
         {
-            return Sum(arr) / (arr.Length + 1);
+            return Sum(arr) / Math.Max(1, arr.Length);
         }
 
         /// <summary>
@@ -21,7 +23,7 @@
         /// <returns> Array mean </returns>
         public static int Mean(int[,] arr)
         {
-            return Sum(arr) / (arr.Length + 1);
+            return Sum(arr) / Math.Max(1, arr.Length);
         }
 
         # endregion Integers
@@ -34,7 +36,7 @@
         /// <returns> Array mean </returns>
         public static double Mean(double[] arr)
         {
-            return Sum(arr) / (double)(arr.Length + 1);
+            return Sum(arr) / (double)Math.Max(1, arr.Length);
         }
 
         /// <summary>
@@ -44,7 +46,7 @@
         /// <returns> Array mean </returns>
         public static double Mean(double[,] arr)
         {
-            return Sum(arr) / (double)(arr.Length + 1);
+            return Sum(arr) / (double)Math.Max(1, arr.Length);
         }
 
         # endregion Doubles
@@ -59,7 +61,7 @@
         public static T Mean<T>(T[] arr)
         {
             T sum = Sum<T>(arr);
-            T denom = Operator.Convert<int,T>(arr.Length+1);
+            T denom = Operator.Convert<int,T>(Math.Max(1, arr.Length));
             T mean = Operator.Divide(sum, denom);
             return mean;
         }
@@ -73,7 +75,7 @@
         public static T Mean<T>(T[,] arr)
         {
             T sum = Sum<T>(arr);
-            T denom = Operator.Convert<int, T>(arr.Length + 1);
+            T denom = Operator.Convert<int, T>(Math.Max(1, arr.Length));
             T mean = Operator.Divide(sum, denom);
             return mean;           
         }
