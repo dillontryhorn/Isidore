@@ -107,7 +107,7 @@ namespace Isidore.Load
         private static int ResolveIndex(string token, int count)
         {
             int index = int.Parse(token, CultureInfo.InvariantCulture);
-            int offset = index - 1;
+            int offset = index < 0 ? count + index : index - 1;
             if (offset < 0 || offset >= count)
                 throw new FormatException("OBJ index outside its attribute table: " + token);
             return offset;
