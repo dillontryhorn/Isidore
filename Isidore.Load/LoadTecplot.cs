@@ -169,7 +169,6 @@ namespace Isidore.Load
 
         private static double[][,,] ReadData(TextReader reader, string line, int[] size, int variables, bool block)
         {
-            if (!block) throw new NotImplementedException();
             int points = checked(size[0] * size[1] * size[2]);
             int total = checked(points * variables);
             var data = new double[variables][,,];
@@ -183,8 +182,8 @@ namespace Isidore.Load
                 foreach (string token in record.Split(new[] { ' ', '\t', ',' }, StringSplitOptions.RemoveEmptyEntries))
                 {
                     if (count >= total) throw new FormatException("More values than declared for this Tecplot zone.");
-                    int point = count % points;
-                    int variable = count / points;
+                    int point = block ? count % points : count / variables;
+                    int variable = block ? count / points : count % variables;
                     data[variable][point % size[0], point / size[0] % size[1], point / size[0] / size[1]] =
                         double.Parse(token, NumberStyles.Float, CultureInfo.InvariantCulture);
                     count++;
