@@ -77,7 +77,7 @@ namespace Isidore.Models
             Noise noiseMagnitude=null, Noise noiseDirection=null, 
             Noise noiseSpeed=null, Transform noiseTransform=null, 
             double timestep = 1e-6, double coherenceRate = 0): 
-            base(position)
+            base(position ?? Point.Zero())
         {
             NoiseMagnitude = noiseMagnitude ?? new fBmNoise();
             NoiseDirection = noiseDirection ?? new fBmNoise();
@@ -87,7 +87,7 @@ namespace Isidore.Models
             CoherenceRate = coherenceRate;
 
             noisePosition = new KeyFrame<Point>(
-                Zero(position.Comp.Length), 0);
+                Zero(Comp.Length), 0);
         }
 
         #endregion Constructor
