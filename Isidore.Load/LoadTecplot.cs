@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Globalization;
 using System.Text.RegularExpressions; // For using Regex
 
 namespace Isidore.Load
@@ -43,305 +44,152 @@ namespace Isidore.Load
     /// </summary>
     public partial class Load
     {
-        /// <summary>
-        /// Tecplot full file name
-        /// </summary>
-        private static StreamReader textFile;
+        // Older callers can read a header, then request the data separately.
+        // Remember only the path; each operation owns and closes its reader.
+        [ThreadStatic]
+        private static string lastTecplotFile;
+        private static readonly Regex Quoted = new Regex("\"([^\"]*)\"");
+        private static readonly Regex Dimension = new Regex(@"\b([IJK])\s*=\s*(\d+)",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        private static readonly Regex Packing = new Regex(@"\b(?:DATAPACKING|F)\s*=\s*(BLOCK|POINT)\b",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-        /// <summary>
-        /// Current line being parsed
-        /// </summary>
-        private static string thisLine;
-
-        /// <summary>
-        /// Regular expression for identifying and parsing any double quotes
-        /// </summary>
-        private static Regex reg = new Regex("\"([^\"]*)\""); 
-
-        /// <summary>
-        /// Processes a tecplot ASCII file and returns the data as a 
-        /// 3D array.  Additional data is also contained in the 
-        /// outputted structure
-        /// </summary>
-        /// <param name="fileStr"> Tecplot full file name </param>
-        /// <returns> Tecplot data structure </returns>
+        /// <summary>Loads an ordered ASCII Tecplot zone.</summary>
         public static Data.Tecplot Tecplot(string fileStr)
         {
-            
-            // Checks for file
-            if (!File.Exists(fileStr))
-                throw new Exception("File does not exist.");
-
-            // Opens file for reading
-            textFile = File.OpenText(fileStr);
-
-            // Parses Header information
-            Tuple<string, List<string>, List<string>, int[], bool> items = TecplotHeader();
-            string title = items.Item1;
-            List<string> variables = items.Item2;
-            List<string> auxList = items.Item3;
-            int[] dataDims = items.Item4;
-            bool blockFormat = items.Item5;
-
-            // Parses data by format
-            double[][,,] data = null;
-            if (blockFormat)
-                data = assembleTecplotBlock(dataDims, variables.Count);
-            else
-                data = assembleTecplotPoint(dataDims, variables.Count);
-
-            // Builds and returns Tecplot structure
-            Data.Tecplot tplot = new Data.Tecplot();
-            tplot.Title = items.Item1;
-            tplot.Variables = items.Item2.ToArray();
-            tplot.AuxiliaryData = items.Item3.ToArray();
-            tplot.Data = data;
-
-            return tplot;
-        }
-
-        /// <summary>
-        /// Processes 3D point formatted Tecplot data.
-        /// Assumes stream is already pointed to data.
-        /// </summary>
-        /// <param name="dimSize"> Array size in each dimension </param>
-        /// <param name="valNum"> Number of variables </param>
-        /// <returns> 3D data array </returns>
-        public static double[][,,] assembleTecplotBlock(int[] dimSize, 
-            int valNum)
-        {
-            // Makes new data array
-            double[][,,] data = new double[valNum][,,];
-            for(int idx=0; idx<valNum; idx++)
-                data[idx] = new double[dimSize[0],dimSize[1],dimSize[2]];
-
-            // Indexers and counters
-            int totEl = dimSize[0]*dimSize[1]*dimSize[2]; // Total elements
-            int cnt = 0; // Data indices counter
-            int inc2 = dimSize[0]*dimSize[1]; // Third axis increment value
-            
-            // Parses data
-            while(!textFile.EndOfStream)
+            using (var reader = File.OpenText(fileStr))
             {
-                thisLine = textFile.ReadLine();
-                string[] theseStr = thisLine.Split(' ');
-                for(int idx = 0; idx < theseStr.Length; idx++)
+                var header = ReadHeader(reader, out string firstLine);
+                var data = ReadData(reader, firstLine, header.Item4, header.Item2.Count, header.Item5);
+                lastTecplotFile = Path.GetFullPath(fileStr);
+                return new Data.Tecplot
                 {
-                    // Checks for empties
-                    if(!String.IsNullOrEmpty(theseStr[idx]))
-                    {
-                        // Current data locations
-                        int idx0 = cnt % dimSize[0]; // i
-                        int idx1 = (cnt/dimSize[0]) % dimSize[1]; // j
-                        int idx2 = (cnt/inc2) % dimSize[2]; // k
-                        int idxV = cnt/totEl; // variable
-
-                        // Assigns data
-                        double thisVal = double.Parse(theseStr[idx]);
-                        data[idxV][idx0, idx1, idx2] = thisVal;
-                    
-                        // Increment counters
-                        cnt ++;
-                    }
-                }
-                
+                    Title = header.Item1,
+                    Variables = header.Item2.ToArray(),
+                    AuxiliaryData = header.Item3.ToArray(),
+                    Data = data
+                };
             }
-
-            return data;
         }
 
-        /// <summary>
-        /// Processes 3D point formatted Tecplot data
-        /// </summary>
-        /// <param name="dimSize"> Array size in each dimension </param>
-        /// <param name="valNum"> Number of variables </param>
-        /// <returns> 3D data array </returns>
-        public static double[][, ,] assembleTecplotPoint(int[] dimSize, 
-            int valNum)
+        /// <summary>Reads the header of the most recently selected file on this thread.</summary>
+        public static Tuple<string, List<string>, List<string>, int[], bool> TecplotHeader()
         {
-            throw new NotImplementedException();
+            return TecplotHeader(SelectedFile());
         }
 
-       
-        /// <summary>
-        /// Reads the header of a Tecplot file.  Returning the plot's 
-        /// title, variable names, auxiliary information, data size 
-        /// in each dimension, and a block format tag 
-        /// </summary>
-        /// <returns> A tuple containing the data outlined in the 
-        /// summary </returns>
-        public static Tuple<string, List<string>, 
-            List<string>, int[], bool> TecplotHeader()
+        /// <summary>Reads the zone metadata without keeping the input file open.</summary>
+        public static Tuple<string, List<string>, List<string>, int[], bool> TecplotHeader(string fileStr)
         {
-
-            // Output Data
-            // Plot title
-            string titleStr = null;
-            // Variable list
-            List<string> varList = new List<string>();
-            // Auxiliary data list
-            List<string> auxDataList = new List<string>();
-            // Assumes a 3D array;
-            int[] arrSize = new int[3];
-            // Identifies the data format as either 
-            // point (false) or block (true) 
-            bool blockFormat = false; 
-
-            // Cycles through every line of the header data (only, we hope)
-            bool searching = true;
-            string auxStr = "auxdata";
-            // Looks for Zone identifier containing format data
-            bool hitZone = false;
-
-            while(searching)
+            using (var reader = File.OpenText(fileStr))
             {
-                // Reads the next line and converts it to lower case
-                thisLine = textFile.ReadLine();
+                var header = ReadHeader(reader, out _);
+                lastTecplotFile = Path.GetFullPath(fileStr);
+                return header;
+            }
+        }
 
-                // If there is a blank line, a line starting DT=, 
-                // then we've entered the data section
-                if(String.IsNullOrEmpty(thisLine) || 
-                    thisLine.ToLower().Contains("dt="))
-                {
-                    searching = false;
-                }
+        private static string SelectedFile()
+        {
+            return lastTecplotFile ?? throw new InvalidOperationException("Select a Tecplot file first.");
+        }
 
-                // Writes auxdata text to an list
-                if (thisLine.ToLower().Contains(auxStr))
+        /// <summary>Reads block-packed data from the selected file.</summary>
+        public static double[][,,] assembleTecplotBlock(int[] dimSize, int valNum)
+        {
+            return ReadSelectedData(dimSize, valNum, true);
+        }
+
+        /// <summary>Reads point-packed data from the selected file.</summary>
+        public static double[][,,] assembleTecplotPoint(int[] dimSize, int valNum)
+        {
+            return ReadSelectedData(dimSize, valNum, false);
+        }
+
+        private static double[][,,] ReadSelectedData(int[] dimensions, int variables, bool block)
+        {
+            using (var reader = File.OpenText(SelectedFile()))
+            {
+                ReadHeader(reader, out string firstLine);
+                return ReadData(reader, firstLine, dimensions, variables, block);
+            }
+        }
+
+        private static Tuple<string, List<string>, List<string>, int[], bool> ReadHeader(
+            TextReader reader, out string firstLine)
+        {
+            string title = null;
+            var variables = new List<string>();
+            var auxiliary = new List<string>();
+            var dimensions = new[] { 1, 1, 1 };
+            bool block = false, zone = false, readingVariables = false;
+            firstLine = null;
+            string line;
+            while ((line = reader.ReadLine()) != null)
+            {
+                line = line.Trim();
+                if (line.Length == 0 || line.StartsWith("#")) continue;
+                if (line.StartsWith("TITLE", StringComparison.OrdinalIgnoreCase))
+                    title = Quoted.Match(line).Groups[1].Value;
+                else if (line.StartsWith("VARIABLES", StringComparison.OrdinalIgnoreCase) ||
+                    (readingVariables && line.StartsWith("\"")))
                 {
-                    string str = (string)thisLine.Clone();
-                    int idx = str.IndexOf(auxStr, 
-                        StringComparison.OrdinalIgnoreCase);
-                    auxDataList.Add(
-                        str.Substring(idx + auxStr.Length + 1));
+                    readingVariables = true;
+                    foreach (Match match in Quoted.Matches(line))
+                        variables.Add(match.Groups[1].Value);
                 }
+                else if (line.IndexOf("AUXDATA", StringComparison.OrdinalIgnoreCase) >= 0)
+                    auxiliary.Add(line.Substring(line.IndexOf("AUXDATA", StringComparison.OrdinalIgnoreCase) + 7).Trim());
                 else
                 {
-                    // Plot title
-                    if (thisLine.ToLower().Contains("title"))
+                    readingVariables = false;
+                    if (line.StartsWith("ZONE", StringComparison.OrdinalIgnoreCase)) zone = true;
+                    if (!zone) continue;
+
+                    if (line.StartsWith("DT=", StringComparison.OrdinalIgnoreCase))
                     {
-                        // Parses first line since least one variable 
-                        // name will be there
-                        MatchCollection matches = reg.Matches(thisLine);
-                        titleStr = matches[0].ToString().Replace("\"", "");
+                        firstLine = reader.ReadLine();
+                        break;
                     }
-
-                    // Variable names
-                    if (thisLine.ToLower().Contains("variables"))
+                    foreach (Match match in Dimension.Matches(line))
                     {
-                        varList = retrieveVars();
+                        int axis = char.ToUpperInvariant(match.Groups[1].Value[0]) - 'I';
+                        dimensions[axis] = int.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture);
                     }
-
-                    // Looks for zone data information
-                    if(thisLine.StartsWith("zone", 
-                        StringComparison.OrdinalIgnoreCase))
-                        hitZone = true;
-
-                    // I size
-                    if (hitZone && thisLine.ToLower().Contains(" i="))
-                    {
-                        arrSize[0] = retrieveInt(thisLine, "i=", ",");
-                    }
-
-                    // J size
-                    if (hitZone && thisLine.ToLower().Contains(" j="))
-                    {
-                        arrSize[1] = retrieveInt(thisLine, "j=", ",");
-                    }
-
-                    // K size
-                    if (hitZone && thisLine.ToLower().Contains(" k="))
-                    {
-                        arrSize[2] = retrieveInt(thisLine, "k=", ",");
-                    }
-
-                    // Block identifier
-                    if (hitZone && thisLine.ToLower().Contains("block"))
-                        blockFormat = true;
+                    Match packing = Packing.Match(line);
+                    if (packing.Success)
+                        block = packing.Groups[1].Value.Equals("BLOCK", StringComparison.OrdinalIgnoreCase);
                 }
             }
-
-            return Tuple.Create(titleStr, varList, auxDataList, arrSize, 
-                blockFormat);
+            return Tuple.Create(title, variables, auxiliary, dimensions, block);
         }
 
-        /// <summary>
-        /// Returns an integer bound by the two markers
-        /// </summary>
-        /// <param name="str"> Text line to process </param>
-        /// <param name="mark0"> Left bounding marker </param>
-        /// <param name="mark1"> Right bounding marker </param>
-        /// <returns> Integer bound by the markers </returns>
-        private static int retrieveInt(string str, string mark0, 
-            string mark1)
+        private static double[][,,] ReadData(TextReader reader, string line, int[] size, int variables, bool block)
         {
-            // Finds the position of the first and last markers
-            int idx = str.IndexOf(mark0, 
-                StringComparison.OrdinalIgnoreCase) + mark0.Length;
-            string thisStr = str.Substring(idx);
-            idx = thisStr.IndexOf(mark1, 
-                StringComparison.OrdinalIgnoreCase);
-            thisStr = thisStr.Substring(0, idx);
+            if (!block) throw new NotImplementedException();
+            int points = checked(size[0] * size[1] * size[2]);
+            int total = checked(points * variables);
+            var data = new double[variables][,,];
+            for (int v = 0; v < variables; v++)
+                data[v] = new double[size[0], size[1], size[2]];
 
-            return int.Parse(thisStr);
-        }
-
-        /// <summary>
-        /// Returns all variable names from a Tecplot file
-        /// </summary>
-        /// <returns> All variable names </returns>
-        private static List<string> retrieveVars()
-        {
-
-            List<string> varList = new List<string>();
-
-            // Parses first line since least one variable 
-            // name will be there
-            MatchCollection matches = reg.Matches(thisLine);
-            // Adds to varList
-            foreach (object item in matches)
+            int count = 0;
+            while (line != null)
             {
-                string varStr = item.ToString().Replace("\"", "");
-                varList.Add(varStr);
+                string record = line.Split('#')[0];
+                foreach (string token in record.Split(new[] { ' ', '\t', ',' }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    if (count >= total) throw new FormatException("More values than declared for this Tecplot zone.");
+                    int point = count % points;
+                    int variable = count / points;
+                    data[variable][point % size[0], point / size[0] % size[1], point / size[0] / size[1]] =
+                        double.Parse(token, NumberStyles.Float, CultureInfo.InvariantCulture);
+                    count++;
+                }
+                line = reader.ReadLine();
             }
-
-            // Checks subsequent lines
-            // Looks for a double quote on the next line
-            while (textFile.Peek() == 34)
-            {
-                thisLine = textFile.ReadLine();
-                matches = reg.Matches(thisLine);
-                foreach (object item in matches)
-                    varList.Add(item.ToString().Replace("\"", ""));
-            }
-
-
-            return varList;
-        }
-
-        /// <summary>
-        /// Reads the header of a Tecplot file.  Returning the plot's 
-        /// title, variable names, auxiliary information, data size in 
-        /// each dimension, and a block format tag 
-        /// </summary>
-        /// <param name="fileStr"> Tecplot full file name </param>
-        /// <returns> A tuple containing the data outlined in the 
-        /// summary </returns>
-        public static Tuple<string, List<string>, List<string>, int[], bool> 
-            TecplotHeader(string fileStr)
-        {
-            // Checks for file
-            if (!File.Exists(fileStr))
-                throw new Exception("File does not exist.");
-
-            // Opens file for reading
-            textFile = File.OpenText(fileStr);
-
-            Tuple<string, List<string>, List<string>, int[], bool> header = TecplotHeader();
-
-            textFile.Close();
-
-            return header;
+            if (count != total) throw new EndOfStreamException("Incomplete Tecplot zone data.");
+            return data;
         }
     }
 }
