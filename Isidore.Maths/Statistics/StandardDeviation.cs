@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Linq;
 
 namespace Isidore.Maths
 {
@@ -150,7 +151,7 @@ namespace Isidore.Maths
         {
             // Converts to double and passes to Standard Deviation
             double[,] darr = Operator.Convert<T, double>(arr);
-            return STD(darr);
+            return STD(darr, tag);
         }
 
         /// <summary>
@@ -189,11 +190,15 @@ namespace Isidore.Maths
         /// <param name="arr"> Data array </param>
         /// <param name="tag"> Tag array </param>
         /// <returns> Standard Deviation of data marked with tag </returns>
+        public static double[] STD<T>(T[] arr, bool[] tag)
+        {
+            return STD(Operator.Convert<T, double>(arr), tag);
+        }
+
+        /// <summary>Uses the rectangular mask in row-major order.</summary>
         public static double[] STD<T>(T[] arr, bool[,] tag)
         {
-            // Converts to double and passes to Standard Deviation
-            double[] darr = Operator.Convert<T, double>(arr);
-            return STD(darr);
+            return STD(arr, tag.Cast<bool>().ToArray());
         }
     }
 }

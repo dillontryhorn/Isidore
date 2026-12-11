@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Linq;
 
 namespace Isidore.Maths
 {
@@ -155,7 +156,7 @@ namespace Isidore.Maths
         {
             // Converts to double and passes to Variance
             double[,] darr = Operator.Convert<T, double>(arr);
-            return Variance(darr);
+            return Variance(darr, tag);
         }
 
         /// <summary>
@@ -194,11 +195,15 @@ namespace Isidore.Maths
         /// <param name="arr"> Data array </param>
         /// <param name="tag"> Tag array </param>
         /// <returns> Variance of data marked with tag </returns>
+        public static double[] Variance<T>(T[] arr, bool[] tag)
+        {
+            return Variance(Operator.Convert<T, double>(arr), tag);
+        }
+
+        /// <summary>Uses the rectangular mask in row-major order.</summary>
         public static double[] Variance<T>(T[] arr, bool[,] tag)
         {
-            // Converts to double and passes to Variance
-            double[] darr = Operator.Convert<T, double>(arr);
-            return Variance(darr);
+            return Variance(arr, tag.Cast<bool>().ToArray());
         }
     }
 }
