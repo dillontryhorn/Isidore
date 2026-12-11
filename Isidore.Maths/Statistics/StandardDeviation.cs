@@ -18,13 +18,8 @@ namespace Isidore.Maths
         /// <returns> Standard Deviation and mean of the data set </returns>
         public static double[] STD(double sum, double sumSq, int sampleSize)
         {
-            double dsize = (double)sampleSize;
-            // Mean and quadratic term
-            double mean = sum / dsize;
-            double quad = (sumSq - 2.0 * mean * sum) / dsize;
-            double var = quad + mean * mean;
-            double std = Math.Sqrt(var);
-            return new double[] { std, mean };
+            var stats = Variance(sum, sumSq, sampleSize);
+            return new double[] { Math.Sqrt(stats[0]), stats[1] };
         }
 
         /// <summary>
@@ -95,8 +90,6 @@ namespace Isidore.Maths
                     sum += arr[idx0, idx1];
                     sumSq += arr[idx0, idx1] * arr[idx0, idx1];
                 }
-
-            double[] varStats = STD(sum, sumSq, arr.Length);
 
             return STD(sum, sumSq, arr.Length);
         }

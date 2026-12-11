@@ -23,7 +23,7 @@ namespace Isidore.Maths
             // Mean and quadratic term
             double mean = sum / N;
             double var = sumSq - 2.0 * mean * sum + N * mean * mean;
-            var /= N + 1;
+            var /= N;
             return new double[] { var, mean };
         }
 
@@ -95,8 +95,6 @@ namespace Isidore.Maths
                     sum += arr[idx0, idx1];
                     sumSq += arr[idx0, idx1] * arr[idx0, idx1];
                 }
-
-            double[] varStats = Variance(sum, sumSq, arr.Length);
 
             return Variance(sum, sumSq, arr.Length);
         }
