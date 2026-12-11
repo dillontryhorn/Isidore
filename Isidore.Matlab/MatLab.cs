@@ -164,35 +164,29 @@ namespace Isidore.Matlab
             int xLen = Arr3D.GetLength(0);
             int yLen = Arr3D.GetLength(1);
             int fLen = Arr3D.GetLength(2);
-            string varStr = string.Format("{0}=zeros({1:d},{2:d},{3:d});", 
-                name, yLen, xLen, fLen);
-            matlab.Execute(varStr);
-            // Transposes each frame
-            //for (int fI = 0; fI < fLen; fI++)
-            //{
-            //    double[,] frame = new double[yLen, xLen];
-            //    for (int xI = 0; xI < xLen; xI++)
-            //        for (int yI = 0; yI < yLen; yI++)
-            //            frame[yI, xI] = Convert.ToDouble(
-            //              Arr3D[xI, yI, fI]);
-            //    //frame[yI, xI] = convert(Arr3D[xI, yI, fI]);
-            //    // Pushes it to MatLab
-            //    matlab.PutWorkspaceData(name + "f", "base", frame);
-            //    string eStr = name + "(:,:," + fI + "+1)=" + name + "f;";
-            //    matlab.Execute(eStr);
-            //}
-            for (int fI = 0; fI < fLen; fI++)
+            ValidateName(name);
+            string id = Guid.NewGuid().ToString("N");
+            string volume = "isidoreVolume" + id;
+            string slice = "isidoreSlice" + id;
+            try
             {
-                double[,] frame = new double[yLen, xLen];
-                for (int xI = 0; xI < xLen; xI++)
-                    for (int yI = 0; yI < yLen; yI++)
-                        frame[yI, xI] = convert(Arr3D[xI, yI, fI]);
-                // Pushes it to MatLab
-                matlab.PutWorkspaceData(name + "f", "base", frame);
-                string eStr = name + "(:,:," + fI + "+1)=" + name + "f;";
-                matlab.Execute(eStr);
+                ExecuteChecked(matlab, $"{volume}=zeros({yLen},{xLen},{fLen});");
+                for (int fI = 0; fI < fLen; fI++)
+                {
+                    double[,] frame = new double[yLen, xLen];
+                    for (int xI = 0; xI < xLen; xI++)
+                        for (int yI = 0; yI < yLen; yI++)
+                            frame[yI, xI] = convert(Arr3D[xI, yI, fI]);
+                    // Pushes it to MatLab
+                    matlab.PutWorkspaceData(slice, "base", frame);
+                    ExecuteChecked(matlab, $"{volume}(:,:,{fI + 1})={slice};");
+                }
+                ExecuteChecked(matlab, $"{name}={volume};");
             }
-            matlab.Execute("clear " + name + "f;");
+            finally
+            {
+                matlab.Execute($"clear {volume} {slice};");
+            }
         }
 
         /// <summary>
@@ -213,24 +207,30 @@ namespace Isidore.Matlab
             int len1 = Arr4D.GetLength(1);
             int len2 = Arr4D.GetLength(2);
             int len3 = Arr4D.GetLength(3);
-            string varStr = string.Format(
-                "{0}=zeros({1:d},{2:d},{3:d},{4:d});",
-                name, len0, len1, len2, len3);
-            matlab.Execute(varStr);
-            for (int i3 = 0; i3 < len3; i3++)
-                for (int i2 = 0; i2 < len2; i2++)
-                {
-                    double[,] frame = new double[len0, len1];
-                    for (int i1 = 0; i1 < len1; i1++)
-                        for (int i0 = 0; i0 < len0; i0++)
-                            frame[i0, i1] = convert(Arr4D[i0, i1, i2, i3]);
-                    // Pushes it to MatLab
-                    matlab.PutWorkspaceData(name + "0", "base", frame);
-                    string eStr = name + "(:,:," + i2 + "+1," + i3 + "+1)=" 
-                        + name + "0;";
-                    matlab.Execute(eStr);
-                }
-            matlab.Execute("clear " + name + "0;");
+            ValidateName(name);
+            string id = Guid.NewGuid().ToString("N");
+            string volume = "isidoreVolume" + id;
+            string slice = "isidoreSlice" + id;
+            try
+            {
+                ExecuteChecked(matlab, $"{volume}=zeros({len0},{len1},{len2},{len3});");
+                for (int i3 = 0; i3 < len3; i3++)
+                    for (int i2 = 0; i2 < len2; i2++)
+                    {
+                        double[,] frame = new double[len0, len1];
+                        for (int i1 = 0; i1 < len1; i1++)
+                            for (int i0 = 0; i0 < len0; i0++)
+                                frame[i0, i1] = convert(Arr4D[i0, i1, i2, i3]);
+                        // Pushes it to MatLab
+                        matlab.PutWorkspaceData(slice, "base", frame);
+                        ExecuteChecked(matlab, $"{volume}(:,:,{i2 + 1},{i3 + 1})={slice};");
+                    }
+                ExecuteChecked(matlab, $"{name}={volume};");
+            }
+            finally
+            {
+                matlab.Execute($"clear {volume} {slice};");
+            }
         }
 
         /// <summary>
