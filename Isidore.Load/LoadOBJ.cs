@@ -81,8 +81,10 @@ namespace Isidore.Load
                             if (parts.Length > 3)
                                 throw new FormatException("Invalid OBJ face corner: " + token);
                             int p = ResolveIndex(parts[0], positions.Count);
-                            int t = p < texCoords.Count ? p : -1;
-                            int n = p < normals.Count ? p : -1;
+                            int t = parts.Length > 1 && parts[1].Length > 0
+                                ? ResolveIndex(parts[1], texCoords.Count) : -1;
+                            int n = parts.Length > 2 && parts[2].Length > 0
+                                ? ResolveIndex(parts[2], normals.Count) : -1;
                             var key = (p, t, n);
                             if (!indices.TryGetValue(key, out int index))
                             {
