@@ -165,13 +165,12 @@ namespace Isidore.Maths
             NearestRayIntersection(Sphere sphere, Ray ray)
         {
             Tuple<double[], double[], Point[], Normal[]> both = RayIntersection(sphere, ray);
-            // Picks the closest intersection
-            if (both.Item1[1] < both.Item1[0])
-                return Tuple.Create(both.Item1[1], both.Item2[1], 
-                    both.Item3[1], both.Item4[1]);
-            else
-                return Tuple.Create(both.Item1[0], both.Item2[0], 
-                    both.Item3[0], both.Item4[0]);
+            // RayIntersection returns the near and far roots in order.
+            int index = both.Item1[0] >= 0 ? 0 : 1;
+            if (!(both.Item1[index] >= 0))
+                return Tuple.Create(double.NaN, double.NaN, Point.NaN(), Normal.NaN());
+            return Tuple.Create(both.Item1[index], both.Item2[index],
+                both.Item3[index], both.Item4[index]);
         }
 
         /// <summary>
