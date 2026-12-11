@@ -194,7 +194,7 @@ namespace Isidore.Maths
         /// <param name="scalar"> scalar value to multiply </param>
         public void Scale(T scalar)
         {
-            Operator.Multiply(scalar, values);
+            values = Operator.Multiply(scalar, values);
         }
 
         /// <summary>
@@ -203,7 +203,7 @@ namespace Isidore.Maths
         /// <param name="scalar"> scalar value to add </param>
         public void Offset(T scalar)
         {
-            Operator.Add(scalar, values);
+            values = Operator.Add(scalar, values);
         }
 
         /// <summary>

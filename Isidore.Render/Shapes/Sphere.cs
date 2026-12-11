@@ -91,11 +91,16 @@ namespace Isidore.Render
         /// </summary>
         public double Radius
         {
-            get { return radius.CurrentValue; }
-            set // Not sure if this makes sense
+            get { return double.IsNaN(radius.CurrentTime) ? radius.Values[0] : radius.CurrentValue; }
+            set
             {
-                double factor = value / radius.CurrentValue;
-                radius.Scale(factor);
+                double previous = Radius;
+                if (previous == 0)
+                    radius.Offset(value);
+                else
+                    radius.Scale(value / previous);
+                if (!double.IsNaN(CurrentTime))
+                    AdvanceToTime(CurrentTime, true);
             }
         }
 
