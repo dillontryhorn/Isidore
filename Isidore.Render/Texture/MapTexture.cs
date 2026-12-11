@@ -78,7 +78,7 @@ namespace Isidore.Render
         /// <param name="tScale"> Scale factor </param>
         public void ScaleMap(double tScale)
         {
-            Operator.Multiply(tScale, map);
+            map = Operator.Multiply(tScale, map);
         }
 
         /// <summary>
