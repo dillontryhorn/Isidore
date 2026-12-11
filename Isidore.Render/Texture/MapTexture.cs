@@ -182,7 +182,7 @@ namespace Isidore.Render
         /// </summary>
         public void reset()
         {
-            map = new double[map.GetLength(0), map.GetLength(0)];
+            System.Array.Clear(map, 0, map.Length);
         }
 
         /// <summary>
