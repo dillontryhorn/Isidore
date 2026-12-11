@@ -107,8 +107,7 @@ namespace Isidore.Matlab
         public static void Append<T>(MLApp.MLApp matlab, 
             string name, T[,] Arr)
         {
-            if (!System.Text.RegularExpressions.Regex.IsMatch(name, @"\A[A-Za-z][A-Za-z0-9_]*\z"))
-                throw new ArgumentException("Expected a MATLAB variable name.", nameof(name));
+            ValidateName(name);
             string frame = "isidoreFrame" + Guid.NewGuid().ToString("N");
             try
             {
@@ -134,19 +133,18 @@ namespace Isidore.Matlab
         public static void Append<T>(MLApp.MLApp matlab, string name,
             T Val)
         {
-            matlab.Execute("isThere = exist('" + name + "','var');");
-            double isThere = matlab.GetVariable("isThere", "base");
-            if (isThere == 1)
+            ValidateName(name);
+            string value = "isidoreValue" + Guid.NewGuid().ToString("N");
+            try
             {
-                matlab.PutWorkspaceData(name + "Tmp", "base", Val);
-                matlab.Execute(name + "=[" + name + "," + name + "Tmp];");
-                matlab.Execute("clear " + name + "Tmp;");
+                matlab.PutWorkspaceData(value, "base", Val);
+                ExecuteChecked(matlab, $"if exist('{name}','var'), {name}=[{name},{value}]; " +
+                    $"else, {name}={value}; end;");
             }
-            else
+            finally
             {
-                matlab.PutWorkspaceData(name, "base", Val);
+                matlab.Execute("clear " + value);
             }
-            matlab.Execute("clear isThere");
         }
 
         /// <summary>
@@ -293,6 +291,12 @@ namespace Isidore.Matlab
                 try { matlab.Quit(); }
                 finally { System.Runtime.InteropServices.Marshal.ReleaseComObject(matlab); }
             }
+        }
+
+        private static void ValidateName(string name)
+        {
+            if (!System.Text.RegularExpressions.Regex.IsMatch(name, @"\A[A-Za-z][A-Za-z0-9_]*\z"))
+                throw new ArgumentException("Expected a MATLAB variable name.", nameof(name));
         }
 
         private static void ExecuteChecked(MLApp.MLApp matlab, string command)
