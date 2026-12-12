@@ -240,7 +240,7 @@ namespace Isidore.Render
             // Checks the ray's time and sets the shape to the same time
             // Probably does a similar check in each child class
             if (ray.Time != CurrentTime)
-                base.AdvanceToTime(ray.Time);
+                AdvanceToTime(ray.Time);
 
             // Incidence angle cosine
             double cosIncAng = -ray.Dir.Dot(globalSurfaceNormal);
